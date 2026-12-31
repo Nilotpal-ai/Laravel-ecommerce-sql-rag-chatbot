@@ -1,134 +1,151 @@
-# **Laravel 12 Full-Stack eCommerce Application**
-A modern, full-stack eCommerce application built with Laravel 12, Laravel Fortify, Blade, Tailwind CSS, and Stripe Checkout. The platform includes a customer-facing storefront with hierarchical category browsing, dynamic price/stock filtering, cart management, customer order tracking, and a dedicated admin management dashboard.
----
-Features
-Storefront & Catalog:
-Hierarchical category tree filtering (parent and subcategories).
-Multi-attribute filtering (price range, in-stock availability, text search).
-Effective price sorting (`COALESCE(sale\\\_price, price)`).
-Responsive product display with image previews and badges.
-Authentication & Authorization:
-Powered by Laravel Fortify and Laravel Socialite (OAuth: Google, GitHub, Facebook, LinkedIn).
-Custom redirect workflows (`LoginResponse`, `LogoutResponse`, `RegisterResponse`) routing users directly to the storefront (`/shop`) and post-logout to `/login`.
-Role-based middleware (`auth`, `admin`) protecting administration areas.
-Cart & Checkout:
-Session-backed cart management with real-time totals.
-Integration with Stripe Checkout and secure webhook processing (`stripe.webhook`).
-Customer Portal:
-Customer order history and visual order tracking timeline (`/orders/{id}`).
-Order confirmation and shipping update transactional emails via queued Markdown Mailables (`x-mail::\\\*`).
-Admin Dashboard:
-Metrics overview (pending orders, revenue).
-Full CRUD for categories with circular-parenting prevention.
-Product management with multi-image handling and primary image selection.
-Order status workflow management (Pending, Processing, Shipped, Delivered, Cancelled).
----
-Tech Stack & Prerequisites
-PHP: ^8.2
-Composer: Dependency manager
-Database: MySQL / MariaDB (e.g. XAMPP)
-Node.js & npm: For Vite frontend asset compilation
-Git: Version control
-Stripe CLI: (Optional, for local webhook testing)
----
-Step-by-Step Installation & Setup
-1. Clone the Repository
+# Laravel 12 Full-Stack eCommerce Application
+
+A full-stack eCommerce web application built with **Laravel 12**, **PHP 8.2+**, **MySQL/MariaDB**, **Tailwind CSS**, and **Stripe Checkout**, featuring a **database-aware (SQL RAG) AI Shopping Assistant** powered by the **Google Gemini REST API**.
+
+## Features
+
+- **Authentication & OAuth:** Laravel Fortify (login, registration, password reset) + Laravel Socialite (Google, GitHub, Facebook, LinkedIn) with role-based admin middleware (`isAdmin()`).
+- **Storefront & Catalog Filtering:** Responsive product catalog (`/shop`) with parent/child category filtering, `sale_price`-aware price range filters, stock availability filter, `COALESCE(sale_price, price)` sorting, and persistent query-string pagination.
+- **Shopping Cart & Checkout:** Session/database-backed cart, Stripe Checkout integration with static return routes (`/stripe/success`, `/stripe/cancel/{orderNumber}`), and Stripe webhook handling (`POST /stripe/webhook`).
+- **Customer Order Tracking:** Authenticated order history (`/orders`) and detailed order tracking views (`/orders/{order}`) via `OrderHistoryController`.
+- **Queued Transactional Emails:** Asynchronous Markdown confirmation and order status update emails processed via Laravel's database queue worker (`--queue=emails,default`).
+- **Admin Dashboard:** Protected `/admin` panel for managing categories, products, multi-image uploads, and orders.
+- **AI Shopping & Order Assistant (SQL RAG):**
+  - Self-contained floating `<x-chatbot />` Blade widget built with Tailwind CSS and vanilla JavaScript.
+  - Pure PHP/Laravel architecture calling the Google Gemini REST API directly via Laravel's `Http` client (`GeminiChatService`).
+  - Real-time SQL RAG context builder (`ChatbotContextService`) that retrieves live matching products, prices, stock, and the authenticated customer's recent orders (`orders` & `order_items`)—no external vector database or Python service required.
+  - Persistent conversation history stored in `conversations` and `messages` tables with rate-limited endpoints (`throttle:20,1`).
+
+## Tech Stack
+
+- **Backend:** Laravel 12, PHP 8.2+
+- **Database:** MySQL / MariaDB (tested locally on MariaDB 10.4.32)
+- **Frontend:** Blade, Tailwind CSS, Vite
+- **Payments:** Stripe Checkout & Stripe CLI (webhooks)
+- **AI:** Google Gemini REST API (via `Http` facade)
+- **Local Environment:** Windows + XAMPP (`http://localhost:8000`)
+
+## Prerequisites
+
+- PHP 8.2+ with `curl`, `mbstring`, `openssl`, `pdo_mysql`, and `fileinfo` extensions enabled
+- Composer
+- Node.js & npm
+- MySQL or MariaDB
+- [Stripe CLI](https://stripe.com/docs/stripe-cli) (for local webhook testing)
+- A [Google AI Studio](https://aistudio.google.com/) API key for the chatbot
+
+## Local Setup Instructions
+
+### 1. Clone the Repository & Install Dependencies
+
 ```bash
-git clone https://github.com/your-username/your-repository-name.git
-cd your-repository-name
-```
-2. Install Dependencies
-```bash
+git clone <your-repo-url>
+cd ecommerce
 composer install
 npm install
 ```
-3. Environment Configuration
-Copy the sample environment file and generate the application encryption key:
+
+### 2. Configure Environment Variables
+
+Copy `.env.example` to `.env` and generate the application key:
+
 ```bash
 cp .env.example .env
 php artisan key:generate
 ```
-Open `.env` and configure your local database and server settings:
+
+Update the following sections in your `.env` file:
+
 ```env
-APP\\\_NAME="Laravel eCommerce"
-APP\\\_ENV=local
-APP\\\_KEY=base64:...
-APP\\\_DEBUG=true
-APP\\\_URL=http://localhost:8000
+APP_URL=http://localhost:8000
 
-DB\\\_CONNECTION=mysql
-DB\\\_HOST=127.0.0.1
-DB\\\_PORT=3306
-DB\\\_DATABASE=ecommerce\\\_db
-DB\\\_USERNAME=root
-DB\\\_PASSWORD=
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=ecommerce
+DB_USERNAME=root
+DB_PASSWORD=
 
-# Queue Driver
-QUEUE\\\_CONNECTION=database
+# Queue (for order confirmation & status emails)
+QUEUE_CONNECTION=database
 
-# Mail Configuration (Example using Gmail SMTP or Mailtrap)
-MAIL\\\_MAILER=smtp
-MAIL\\\_HOST=smtp.gmail.com
-MAIL\\\_PORT=587
-MAIL\\\_USERNAME=your\\\_email@gmail.com
-MAIL\\\_PASSWORD=your\\\_16\\\_character\\\_app\\\_password
-MAIL\\\_ENCRYPTION=tls
-MAIL\\\_FROM\\\_ADDRESS="your\\\_email@gmail.com"
-MAIL\\\_FROM\\\_NAME="${APP\\\_NAME}"
+# Stripe Checkout
+STRIPE_KEY=your_stripe_publishable_key
+STRIPE_SECRET=your_stripe_secret_key
+STRIPE_WEBHOOK_SECRET=your_stripe_webhook_secret
 
-# Stripe Keys
-STRIPE\\\_KEY=pk\\\_test\\\_...
-STRIPE\\\_SECRET=sk\\\_test\\\_...
-STRIPE\\\_WEBHOOK\\\_SECRET=whsec\\\_...
+# Google Gemini AI Chatbot (SQL RAG)
+GEMINI_API_KEY=your_gemini_api_key
+GEMINI_MODEL=gemini-3-flash-preview
+GEMINI_BASE_URL=[https://generativelanguage.googleapis.com/v1beta](https://generativelanguage.googleapis.com/v1beta)
+GEMINI_TIMEOUT=20
 ```
-4. Database Migration & Seeding
-Create your MySQL database (e.g. in phpMyAdmin or MySQL CLI), then run migrations:
+
+> **Note:** Never commit your `.env` file or API keys to GitHub. Check available models for your key in Google AI Studio if a model name returns a 404.
+
+### 3. Run Migrations & Link Storage
+
+This creates all core eCommerce tables as well as the `conversations` and `messages` tables used by the AI chatbot:
+
 ```bash
-php artisan migrate --seed
-```
-5. Storage Symlink
-Link the public storage directory so uploaded product images display correctly:
-```bash
+php artisan migrate
 php artisan storage:link
 ```
-6. Build Frontend Assets
-Compile Tailwind CSS and JavaScript assets:
+
+Clear configuration and view caches after updating `.env`:
+
+```bash
+php artisan config:clear
+php artisan view:clear
+```
+
+### 4. Build Frontend Assets
+
 ```bash
 npm run build
-# OR for live development:
-# npm run dev
 ```
----
-Running the Application Locally
-To test all features (storefront, admin, queues, and Stripe webhooks), run the following terminal processes:
-Terminal 1: Web Server
+
+*(Or run `npm run dev` during active development.)*
+
+### 5. Run the Application Locally
+
+Start each process in its own terminal tab:
+
 ```bash
+# Terminal 1: Laravel dev server
 php artisan serve
-```
-The application will be accessible at: `http://localhost:8000`
-Terminal 2: Queue Worker (Required for Emails)
-```bash
+
+# Terminal 2: Queue worker for transactional emails
 php artisan queue:work --queue=emails,default
-```
-Terminal 3: Stripe Webhook Listener (Optional for Checkout)
-```bash
-stripe listen --forward-to localhost:8000/stripe/webhook
-```
----
-Useful Artisan Commands
-```bash
-# Clear all caches (routes, views, config)
-php artisan optimize:clear
 
-# Clear specific caches
-php artisan config:clear
-php artisan route:clear
-php artisan view:clear
-
-# Restart or flush background jobs
-php artisan queue:restart
-php artisan queue:flush
+# Terminal 3: Stripe CLI webhook listener (optional, for payment testing)
+stripe listen --forward-to http://localhost:8000/stripe/webhook
 ```
----
-License
+
+Visit **`http://localhost:8000`** in your browser.
+
+## AI Chatbot Architecture
+
+| File | Responsibility |
+| :--- | :--- |
+| `app/Services/GeminiChatService.php` | Calls the Gemini REST API (`generateContent`) with timeouts, retries, and role mapping (`assistant` → `model`). |
+| `app/Services/ChatbotContextService.php` | Extracts keywords, queries live `products` and authenticated `orders`/`order_items`, and builds store-only system guardrails. |
+| `app/Http/Controllers/ChatbotController.php` | Manages `GET /chatbot/history`, `POST /chatbot/message` (`throttle:20,1`), and `POST /chatbot/clear`. |
+| `app/Models/Conversation.php` & `Message.php` | Persists chat threads per logged-in user or guest session. |
+| `resources/views/components/chatbot.blade.php` | Floating storefront chat widget with history loading, quick-prompt chips, and Markdown link rendering. |
+
+### Windows / XAMPP SSL Note
+If you encounter `cURL error 60: SSL certificate problem` when calling the Gemini API on local Windows/XAMPP, configure `curl.cainfo` in `php.ini` with an updated `cacert.pem` bundle (or use `->withoutVerifying()` in `GeminiChatService` strictly for local debugging).
+
+## Pushing to GitHub
+
+```bash
+git status
+git add .
+git commit -m "Add Gemini SQL RAG AI chatbot and update README"
+git push
+```
+
+## License
+
 This project is open-sourced software licensed under the MIT license.
